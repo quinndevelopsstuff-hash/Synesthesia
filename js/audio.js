@@ -96,6 +96,12 @@ export class AudioEngine {
       this.source.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
 
+      // iOS suspends ("interrupts") the context on screen lock, calls, Siri…
+      // The media element would keep running silently, so pause it to stay in sync.
+      this.ctx.addEventListener('statechange', () => {
+        if (this.ctx.state !== 'running' && !this.media.paused) this.media.pause();
+      });
+
       const bins = this.analyser.frequencyBinCount;
       this._bytes = new Uint8Array(bins);
       this._waveBytes = new Uint8Array(this.analyser.fftSize);
@@ -113,7 +119,8 @@ export class AudioEngine {
   }
 
   play() {
-    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume();
+    // Resume first (synchronously, still inside the tap) after an interruption.
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     return this.media.play();
   }
   pause() { this.media.pause(); }

@@ -67,6 +67,7 @@ const fileInput = $('#file-input');
 const fileInfo = $('#file-info');
 const fileName = $('#file-name');
 const fileDuration = $('#file-duration');
+const fileNote = $('#file-note');
 const dropError = $('#drop-error');
 const toStyle = $('#to-style');
 
@@ -86,13 +87,14 @@ async function acceptFile(file) {
   toStyle.disabled = true;
   fileName.textContent = file.name;
   fileDuration.textContent = 'Loading…';
+  fileNote.hidden = !(file.type.startsWith('video/') || VIDEO_EXT.test(file.name));
   fileInfo.hidden = false;
   dropzone.classList.add('has-file');
 
   try {
     const { duration } = await engine.load(file);
     state.file = file;
-    fileDuration.textContent = duration ? formatTime(duration) : '';
+    fileDuration.textContent = duration ? formatTime(duration) : 'Ready';
     toStyle.disabled = false;
     toStyle.focus({ preventScroll: true });
   } catch (err) {
@@ -224,6 +226,7 @@ startBtn.addEventListener('click', () => {
   if (!state.file) { goTo(0); return; }
   // Inside the user gesture: create/resume the AudioContext and start playback (iOS requirement).
   engine.start().catch((err) => console.warn('Playback did not start automatically:', err));
+  startBtn.classList.add('is-launching');
   enterImmersive();
 });
 
@@ -256,6 +259,7 @@ async function exitImmersive() {
   immersive.hide();
   stageEl.classList.remove('is-visible');
   resetDrop();
+  startBtn.classList.remove('is-launching');
   goTo(0);
   onboarding.hidden = false;
   // next frame so the fade-in transition runs

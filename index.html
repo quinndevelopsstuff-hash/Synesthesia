@@ -60,15 +60,18 @@
             <span class="dz-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
-            <span class="dz-primary only-hover">Drop a file here</span>
-            <span class="dz-primary only-touch">Tap to choose a file</span>
+            <span class="dz-primary only-hover"><span class="dz-empty">Drop a file here</span><span class="dz-full">Drop a different file</span></span>
+            <span class="dz-primary only-touch"><span class="dz-empty">Tap to choose a file</span><span class="dz-full">Choose a different file</span></span>
             <span class="dz-secondary only-hover">or click to browse · MP3, M4A, WAV, MP4, MOV</span>
             <span class="dz-secondary only-touch">MP3, M4A, WAV, MP4, MOV</span>
           </label>
 
           <div class="file-info" id="file-info" hidden>
             <span class="file-dot" aria-hidden="true"></span>
-            <span class="file-name" id="file-name"></span>
+            <span class="file-text">
+              <span class="file-name" id="file-name"></span>
+              <span class="file-note" id="file-note" hidden>Video · only the sound is used</span>
+            </span>
             <span class="file-duration" id="file-duration"></span>
           </div>
           <p class="error" id="drop-error" role="alert"></p>
@@ -106,6 +109,7 @@
           </button>
           <p class="start-summary" id="start-summary"></p>
           <p class="hint">Best with headphones or speakers.</p>
+          <p class="hint keys only-hover"><kbd>Space</kbd> play/pause · <kbd>F</kbd> fullscreen · <kbd>1</kbd>–<kbd>3</kbd> styles · <kbd>←</kbd><kbd>→</kbd> seek</p>
           <div class="actions">
             <button class="btn btn-ghost" data-back>Back</button>
           </div>
@@ -145,6 +149,7 @@
 
     <div class="end-card" id="end-card" hidden>
       <p class="end-title">That's the end.</p>
+      <p class="end-sub" id="end-sub"></p>
       <div class="actions">
         <button class="btn btn-ghost" id="btn-new-end">New file</button>
         <button class="btn btn-primary" id="btn-replay">Play again</button>

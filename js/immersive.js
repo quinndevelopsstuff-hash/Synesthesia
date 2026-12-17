@@ -49,6 +49,7 @@ export class Immersive {
     this.active = true;
     this._clearEnded();
     this.nowPlaying.textContent = fileName || '';
+    this._setMediaMetadata(fileName);
     this.setPreset(presetId);
     this.root.hidden = false;
     this._syncPlay();
@@ -58,6 +59,7 @@ export class Immersive {
 
   hide() {
     this.active = false;
+    this._wakeLock(false);
     this.root.hidden = true;
     this._clearEnded();
     clearTimeout(this._idleTimer);
@@ -170,6 +172,8 @@ export class Immersive {
     this.stageEl.classList.add('is-dimmed');
     this.endCard.hidden = false;
     this.root.classList.add('is-ended'); // swap the bar for the prompt
+    $('#end-sub').textContent = this.nowPlaying.textContent;
+    $('#btn-replay').focus({ preventScroll: true });
     this.root.classList.remove('is-idle');
     clearTimeout(this._idleTimer);
   }
@@ -207,8 +211,17 @@ export class Immersive {
 
   _bind() {
     const m = this.media;
-    m.addEventListener('play', () => this._syncPlay());
-    m.addEventListener('pause', () => { this._syncPlay(); if (this.active && !this.ended) this.wake(); });
+    m.addEventListener('play', () => { this._syncPlay(); this._wakeLock(true); });
+    m.addEventListener('pause', () => {
+      this._syncPlay();
+      this._wakeLock(false);
+      if (this.active && !this.ended) this.wake();
+    });
+    document.addEventListener('visibilitychange', () => {
+      // wake locks are dropped when the page is hidden; take it back on return
+      if (!document.hidden && this.active && !m.paused) this._wakeLock(true);
+    });
+    this._setupMediaSession();
     m.addEventListener('ended', () => this._onEnded());
 
     this.btnPlay.addEventListener('click', () => this.togglePlay());
@@ -216,29 +229,57 @@ export class Immersive {
     $('#btn-new-end').addEventListener('click', () => this.onNewFile());
     $('#btn-replay').addEventListener('click', () => this.replay());
 
-    // Scrubbing
+    // Scrubbing. Pointer-driven so a tap or drag anywhere on the bar works
+    // (iOS range inputs otherwise only respond to dragging the thumb).
+    // Keyboard / assistive tech still use the native input + change events.
     const s = this.scrub;
-    const previewScrub = () => {
+    const THUMB = 7;
+    const showScrub = (p) => {
       const d = m.duration;
-      const p = Number(s.value) / 1000;
+      s.value = String(Math.round(p * 1000));
       s.style.setProperty('--p', `${p * 100}%`);
       if (Number.isFinite(d)) this.timeCur.textContent = formatTime(p * d);
     };
-    s.addEventListener('pointerdown', () => { this.scrubbing = true; });
-    s.addEventListener('input', () => {
-      this.scrubbing = true;
-      previewScrub();
-      this.wake();
-    });
-    s.addEventListener('change', () => {
+    const commitScrub = () => {
       const d = m.duration;
       if (Number.isFinite(d)) this.engine.seek((Number(s.value) / 1000) * d);
       this.scrubbing = false;
       if (this.ended) { this._clearEnded(); this.engine.play().catch(() => {}); }
+      this.wake();
+    };
+    const fracAt = (e) => {
+      const r = s.getBoundingClientRect();
+      return Math.max(0, Math.min(1, (e.clientX - r.left - THUMB) / Math.max(1, r.width - THUMB * 2)));
+    };
+    let dragId = null;
+    s.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // keep iOS's native slider out of it
+    s.addEventListener('pointerdown', (e) => {
+      if (s.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      dragId = e.pointerId;
+      s.setPointerCapture?.(e.pointerId);
+      this.scrubbing = true;
+      showScrub(fracAt(e));
+      this.wake();
     });
-    const endScrub = () => { this.scrubbing = false; };
-    s.addEventListener('pointerup', endScrub);
-    s.addEventListener('pointercancel', endScrub);
+    s.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== dragId) return;
+      showScrub(fracAt(e));
+      this.wake();
+    });
+    const endDrag = (e) => {
+      if (e.pointerId !== dragId) return;
+      dragId = null;
+      commitScrub();
+    };
+    s.addEventListener('pointerup', endDrag);
+    s.addEventListener('pointercancel', endDrag);
+    s.addEventListener('input', () => {
+      if (dragId !== null) return;
+      this.scrubbing = true;
+      showScrub(Number(s.value) / 1000);
+    });
+    s.addEventListener('change', () => { if (dragId === null) commitScrub(); });
 
     this.controls.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.overControls = true; });
     this.controls.addEventListener('pointerleave', () => { this.overControls = false; });
@@ -292,6 +333,49 @@ export class Immersive {
       default:
         this.wake();
     }
+  }
+
+  // ── keep the screen on while playing ──
+
+  async _wakeLock(on) {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      if (on && this.active && !this._lock) {
+        this._lock = await navigator.wakeLock.request('screen');
+        this._lock.addEventListener('release', () => { this._lock = null; });
+      } else if (!on && this._lock) {
+        const l = this._lock;
+        this._lock = null;
+        await l.release();
+      }
+    } catch { /* not allowed right now (e.g. low battery); harmless */ }
+  }
+
+  // ── lock screen / media keys ──
+
+  _setupMediaSession() {
+    const ms = navigator.mediaSession;
+    if (!ms) return;
+    const set = (action, fn) => { try { ms.setActionHandler(action, fn); } catch { /* unsupported */ } };
+    set('play', () => this.engine.play().catch(() => {}));
+    set('pause', () => this.engine.pause());
+    set('seekbackward', () => this.seekBy(-10));
+    set('seekforward', () => this.seekBy(10));
+    set('seekto', (e) => { if (e.seekTime != null) this.engine.seek(e.seekTime); });
+  }
+
+  _setMediaMetadata(title) {
+    if (!navigator.mediaSession || typeof MediaMetadata === 'undefined') return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title || 'Synesthesia',
+        artist: 'Synesthesia',
+        artwork: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        ],
+      });
+    } catch { /* ignore */ }
   }
 
   // ── fullscreen ──

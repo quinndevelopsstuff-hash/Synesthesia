@@ -10,6 +10,12 @@ import { createPreset } from './presets/index.js';
 const MAX_DPR = 2;
 const FADE_SECONDS = 1.2;
 
+// Adaptive quality: if the full-screen visual can't hold ~45 fps, render at a
+// lower pixel ratio (step by step, never below MIN_DPR). Reset on preset switch.
+const TARGET_FPS = 45;
+const MIN_DPR = 0.75;
+const DPR_STEP = 0.25;
+
 export const currentDpr = (cap = MAX_DPR) => Math.min(window.devicePixelRatio || 1, cap);
 
 const easeInOut = (x) => x * x * (3 - 2 * x);
@@ -32,6 +38,8 @@ export class Stage {
     this._raf = 0;
     this._last = 0;
     this._token = 0;
+    this._dprScale = 1;
+    this._perf = { time: 0, frames: 0, settle: 2 };
 
     this._frame = this._frame.bind(this);
     this._onVisibility = () => {
@@ -51,7 +59,8 @@ export class Stage {
 
   _size() {
     const r = this.container.getBoundingClientRect();
-    return { width: Math.max(1, Math.round(r.width)), height: Math.max(1, Math.round(r.height)), dpr: currentDpr(this.dprCap) };
+    const dpr = Math.max(Math.min(MIN_DPR, currentDpr(this.dprCap)), currentDpr(this.dprCap) * this._dprScale);
+    return { width: Math.max(1, Math.round(r.width)), height: Math.max(1, Math.round(r.height)), dpr };
   }
 
   /**
@@ -63,6 +72,8 @@ export class Stage {
     const token = ++this._token;
     const instance = await createPreset(id);
     if (token !== this._token) return; // a newer request won (nothing was initialised yet)
+    this._dprScale = 1;
+    this._perf.settle = 2;
 
     const layer = document.createElement('div');
     layer.className = 'stage-layer';
@@ -139,6 +150,7 @@ export class Stage {
     const dt = Math.min(0.1, Math.max(0, (now - this._last) / 1000));
     this._last = now;
     const data = this.getData(dt);
+    if (!this.preview) this._trackPerf(dt);
 
     if (this.outgoing) this.outgoing.instance.update(data, dt);
     const cur = this.current;
@@ -154,6 +166,28 @@ export class Stage {
       }
     }
     this._schedule();
+  }
+
+  _trackPerf(dt) {
+    const p = this._perf;
+    // ignore crossfades (two scenes at once) and the moments right after changes
+    if (this.outgoing || p.settle > 0) {
+      p.settle = Math.max(0, p.settle - dt);
+      p.time = p.frames = 0;
+      return;
+    }
+    p.time += dt;
+    p.frames++;
+    if (p.time < 2) return;
+    const fps = p.frames / p.time;
+    p.time = p.frames = 0;
+    const dprNow = currentDpr(this.dprCap) * this._dprScale;
+    if (fps < TARGET_FPS && dprNow > MIN_DPR + 0.01) {
+      this._dprScale = Math.max(MIN_DPR / currentDpr(this.dprCap), this._dprScale - DPR_STEP / currentDpr(this.dprCap));
+      p.settle = 1;
+      this._resize();
+      console.info(`[Synesthesia] ${Math.round(fps)} fps, rendering at ${(currentDpr(this.dprCap) * this._dprScale).toFixed(2)}x`);
+    }
   }
 
   _resize() {
