@@ -21,15 +21,15 @@ export const PRESETS = [
     id: 'warp',
     name: 'Warp',
     tagline: 'Neon & trippy',
-    available: false,
-    load: null,
+    available: true,
+    load: () => import('./warp.js'),
   },
   {
     id: 'terrain',
     name: 'Terrain',
     tagline: 'Cinematic 3D',
-    available: false,
-    load: null,
+    available: true,
+    load: () => import('./terrain.js'),
   },
 ];
 
@@ -41,7 +41,10 @@ const cache = new Map();
 export function loadPreset(id) {
   const meta = getPreset(id);
   if (!meta || !meta.available) return Promise.reject(new Error(`Preset "${id}" is not available yet.`));
-  if (!cache.has(id)) cache.set(id, meta.load());
+  if (!cache.has(id)) {
+    // Don't cache a failed load (e.g. the CDN was unreachable) so it can be retried.
+    cache.set(id, meta.load().catch((err) => { cache.delete(id); throw err; }));
+  }
   return cache.get(id);
 }
 

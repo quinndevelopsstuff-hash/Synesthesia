@@ -4,7 +4,7 @@ Turn any song into light. Drop in an audio or video file, pick a style, and Syne
 
 Your file never leaves your device. It plays from a local `blob:` URL and nothing is uploaded.
 
-> **Status:** Phase 1. The onboarding, the audio pipeline, immersive mode and the **Halo** preset are built. **Warp** and **Terrain** are coming next.
+> **Status:** Phase 2. All three presets (**Halo**, **Warp**, **Terrain**) are built and switching between them crossfades. The Phase 3 polish is next.
 
 ## Run locally
 
@@ -29,8 +29,13 @@ js/stage.js             render loop and preset host (also used for card previews
 js/immersive.js         control bar, auto-hide, keyboard shortcuts, fullscreen, end of song
 js/fake-signal.js       procedural audio signal for the style-card previews
 js/presets/index.js     preset registry
-js/presets/halo.js      Halo preset
+js/presets/halo.js      Halo: 2D canvas ring
+js/presets/warp.js      Warp: Three.js neon tunnel
+js/presets/terrain.js   Terrain: Three.js wireframe landscape
+js/presets/three-utils.js  shared renderer / disposal helpers
 ```
+
+Three.js (r170) loads from jsDelivr through the import map in `index.html`, so Warp and Terrain need a network connection the first time they load.
 
 ## Keyboard (desktop)
 

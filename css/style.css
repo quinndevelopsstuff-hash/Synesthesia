@@ -86,7 +86,7 @@ button { cursor: pointer; -webkit-user-select: none; user-select: none; touch-ac
 .stage-layer {
   position: absolute;
   inset: 0;
-  transition: opacity 1.2s var(--ease);
+  will-change: opacity; /* opacity is animated per frame by Stage during crossfades */
 }
 .stage-layer canvas {
   position: absolute;
@@ -628,7 +628,7 @@ button { cursor: pointer; -webkit-user-select: none; user-select: none; touch-ac
 
 @media (prefers-reduced-motion: reduce) {
   .start-ring { animation: none; }
-  .step, .onboarding, .stage, .stage-layer { transition-duration: 0.01s !important; }
+  .step, .onboarding, .stage { transition-duration: 0.01s !important; }
 }
 
 .immersive.is-ended .controls {
@@ -636,3 +636,23 @@ button { cursor: pointer; -webkit-user-select: none; user-select: none; touch-ac
   transform: translate(-50%, 12px);
   pointer-events: none;
 }
+
+.toast {
+  position: absolute;
+  top: calc(var(--safe-top) + 52px);
+  left: 50%;
+  max-width: calc(100% - 48px);
+  transform: translate(-50%, -8px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(14, 14, 20, 0.8);
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  font-size: 13px;
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s var(--ease), transform 0.4s var(--ease);
+}
+.toast.is-visible { opacity: 1; transform: translate(-50%, 0); }

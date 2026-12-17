@@ -31,8 +31,15 @@ const immersive = new Immersive({
   engine,
   stageEl,
   onPreset: (id) => {
+    const previous = stage.presetId;
     state.preset = id;
-    stage.setPreset(id).catch(console.error);
+    stage.setPreset(id).catch((err) => {
+      console.error(err);
+      // Couldn't load (offline / no WebGL): stay on what's playing.
+      state.preset = previous;
+      immersive.setPreset(previous);
+      immersive.toast(`Couldn't load ${getPreset(id).name}. Check your connection.`);
+    });
   },
   onNewFile: () => exitImmersive(),
 });
@@ -188,7 +195,12 @@ function startPreviews() {
   }
 }
 function stopPreviews() {
-  for (const pv of previews.values()) pv.stage.stop();
+  // Dispose (not just pause) so preview WebGL contexts are released.
+  for (const pv of previews.values()) {
+    pv.stage.stop();
+    pv.stage.clear();
+    pv.ready = false;
+  }
 }
 
 $('#to-start').addEventListener('click', () => goTo(2));
@@ -221,7 +233,16 @@ const onboardingVisible = () => !onboarding.hidden;
 
 async function enterImmersive() {
   stopPreviews();
-  await stage.setPreset(state.preset);
+  try {
+    await stage.setPreset(state.preset);
+  } catch (err) {
+    console.error(err);
+    if (state.preset !== 'halo') {
+      immersive.toast(`Couldn't load ${getPreset(state.preset).name}. Showing Halo instead.`);
+      state.preset = 'halo';
+      await stage.setPreset('halo');
+    }
+  }
   stage.start();
   stageEl.classList.add('is-visible');
   onboarding.classList.add('is-leaving');

@@ -29,6 +29,7 @@ export class Immersive {
     this.nowPlaying = $('#now-playing');
     this.endCard = $('#end-card');
     this.presetSwitch = $('#preset-switch');
+    this.toastEl = $('#toast');
 
     this.active = false;
     this.ended = false;
@@ -70,6 +71,15 @@ export class Immersive {
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-checked', String(on));
     }
+  }
+
+  /** Brief message at the top of the screen. */
+  toast(message) {
+    const el = this.toastEl;
+    el.textContent = message;
+    el.classList.add('is-visible');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.remove('is-visible'), 3500);
   }
 
   // ── idle handling ──
