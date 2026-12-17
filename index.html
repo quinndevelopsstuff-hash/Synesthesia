@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Synesthesia</title>
+  <meta name="description" content="Synesthesia turns any song into light. Your file stays on your device.">
+
+  <!-- PWA / Home Screen -->
+  <meta name="theme-color" content="#07070a">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Synesthesia">
+  <meta name="application-name" content="Synesthesia">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <!-- Hidden media element: the audio source for both audio and video files. The picture is never shown. -->
+  <video id="media" playsinline webkit-playsinline preload="metadata" aria-hidden="true" tabindex="-1"></video>
+
+  <!-- Full-screen visual -->
+  <div id="stage" class="stage" aria-hidden="true"></div>
+
+  <!-- ───────────── Onboarding ───────────── -->
+  <main id="onboarding" class="onboarding">
+    <header class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Synesthesia</span>
+    </header>
+
+    <div class="steps">
+      <!-- Step 1: Drop -->
+      <section class="step is-active" id="step-drop" aria-labelledby="drop-title">
+        <div class="step-inner">
+          <p class="eyebrow">Step 1 of 3</p>
+          <h1 class="title" id="drop-title">Drop a song or video.</h1>
+          <p class="subtitle">Your file stays on this device. Nothing is uploaded.</p>
+
+          <label class="dropzone" id="dropzone" tabindex="0">
+            <input type="file" id="file-input" class="visually-hidden" accept="audio/*,video/*">
+            <span class="dz-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="dz-primary only-hover">Drop a file here</span>
+            <span class="dz-primary only-touch">Tap to choose a file</span>
+            <span class="dz-secondary only-hover">or click to browse · MP3, M4A, WAV, MP4, MOV</span>
+            <span class="dz-secondary only-touch">MP3, M4A, WAV, MP4, MOV</span>
+          </label>
+
+          <div class="file-info" id="file-info" hidden>
+            <span class="file-dot" aria-hidden="true"></span>
+            <span class="file-name" id="file-name"></span>
+            <span class="file-duration" id="file-duration"></span>
+          </div>
+          <p class="error" id="drop-error" role="alert"></p>
+
+          <div class="actions">
+            <button class="btn btn-primary" id="to-style" disabled>Next</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Style -->
+      <section class="step" id="step-style" aria-labelledby="style-title">
+        <div class="step-inner">
+          <p class="eyebrow">Step 2 of 3</p>
+          <h1 class="title" id="style-title">Choose a style.</h1>
+          <p class="subtitle">You can switch any time while it plays.</p>
+
+          <div class="cards" id="cards" role="radiogroup" aria-label="Visual style"></div>
+
+          <div class="actions">
+            <button class="btn btn-ghost" data-back>Back</button>
+            <button class="btn btn-primary" id="to-start">Continue</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 3: Start -->
+      <section class="step" id="step-start" aria-labelledby="start-title">
+        <div class="step-inner step-center">
+          <p class="eyebrow">Step 3 of 3</p>
+          <h1 class="title visually-hidden" id="start-title">Ready</h1>
+          <button class="start-btn" id="start-btn" aria-describedby="start-summary">
+            <span class="start-ring" aria-hidden="true"></span>
+            <span class="start-label">Start</span>
+          </button>
+          <p class="start-summary" id="start-summary"></p>
+          <p class="hint">Best with headphones or speakers.</p>
+          <div class="actions">
+            <button class="btn btn-ghost" data-back>Back</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ───────────── Immersive overlay ───────────── -->
+  <div id="immersive" class="immersive" hidden>
+    <div class="now-playing" id="now-playing"></div>
+
+    <div class="controls" id="controls" role="toolbar" aria-label="Playback controls">
+      <div class="scrub-row">
+        <span class="time" id="time-cur">0:00</span>
+        <input type="range" class="scrub" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Seek">
+        <span class="time" id="time-dur">0:00</span>
+      </div>
+      <div class="button-row">
+        <button class="icon-btn" id="btn-play" aria-label="Pause">
+          <svg class="ic-pause" viewBox="0 0 24 24" width="22" height="22"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+          <svg class="ic-play" viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor"/></svg>
+        </button>
+
+        <div class="preset-switch" id="preset-switch" role="radiogroup" aria-label="Style"></div>
+
+        <div class="right-buttons">
+          <button class="icon-btn" id="btn-fs" aria-label="Fullscreen" hidden>
+            <svg class="ic-enter" viewBox="0 0 24 24" width="20" height="20"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <svg class="ic-exit" viewBox="0 0 24 24" width="20" height="20"><path d="M9 4v4a1 1 0 0 1-1 1H4M15 4v4a1 1 0 0 0 1 1h4M9 20v-4a1 1 0 0 0-1-1H4M15 20v-4a1 1 0 0 1 1-1h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </button>
+          <button class="text-btn" id="btn-new">New file</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="end-card" id="end-card" hidden>
+      <p class="end-title">That's the end.</p>
+      <div class="actions">
+        <button class="btn btn-ghost" id="btn-new-end">New file</button>
+        <button class="btn btn-primary" id="btn-replay">Play again</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
